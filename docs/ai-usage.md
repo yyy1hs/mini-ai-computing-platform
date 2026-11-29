@@ -37,7 +37,11 @@
 5. **Pydantic v2 严格整数与布尔/浮点边界**
    - **设计防呆**：Python 中 `isinstance(True, int)` 为 `True`，且 JSON `2.0` 在部分宽松校验下会被隐式转换为整数 `2`。在 [backend/schemas.py](../backend/schemas.py) 中采用 `StrictInt` 叠加 `mode="before"` 显式拒绝 `bool` 与非 `int` 值，并由 [tests/test_api.py](../tests/test_api.py) 的 15 组参数化非法用例（含 `true`/`false`/`"2"`/`2.0`/`1.5`/`0`/`-1`/`5` 及畸形 JSON）逐一验证均返回 `422` 且数据库零新增。
 
-6. **依赖告警观察（未掩盖）**
+6. **任务取消状态枚举拼写对齐（`CANCELLED` → `CANCELED`）**
+   - **现象**：交付前对照原题文本复核时发现，原题规定状态名为美式单 L 拼写 `CANCELED`，而初期代码按英式习惯写成了双 L `CANCELLED`。
+   - **处理**：统一将后端模型/数据库 CHECK 约束、服务层、前端标签与筛选、黑盒脚本、测试与文档全部对齐为 `CANCELED`，并重跑全量测试与干净 clone 复验。
+
+7. **依赖告警观察（未掩盖）**
    - 运行 `TestClient` 相关测试时出现 1 条 `StarletteDeprecationWarning: Using httpx with starlette.testclient is deprecated; install httpx2 instead.`（由 `starlette 1.10.0` + `httpx 0.29.0` 组合触发，不影响任何断言与功能，已在 `requirements-lock.txt` 中锁定版本保证可复现）。
 
 ## 3. 开发者必须亲自掌握的核心代码与原理

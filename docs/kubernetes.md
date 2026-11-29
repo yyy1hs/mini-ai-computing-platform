@@ -6,6 +6,23 @@
 
 ---
 
+## 0. 总体演进架构图
+
+```mermaid
+flowchart LR
+    U["用户浏览器 (React Web)"] -->|"POST /api/tasks"| API["迷你智算平台 (FastAPI)"]
+    API -->|"1. 事务落库 Task & 固定 Job 名"| DB[("平台数据库")]
+    API -->|"2. 幂等创建 batch/v1 Job"| KAPI["Kubernetes API Server"]
+    KAPI -->|"3. 创建 Pod (nvidia.com/gpu: N)"| JC["Job Controller"]
+    KAPI <-->|"4. 过滤/打分并绑定 spec.nodeName"| SCHED["kube-scheduler"]
+    KAPI <-->|"5. Allocate() 分配物理 GPU"| KUBELET["kubelet + NVIDIA Device Plugin"]
+    KUBELET -->|"6. 启动 CUDA 容器"| POD["GPU Pod"]
+    KAPI -->|"7. List + Watch 增量事件 & 重启对账"| SYNC["状态同步器 (Informer)"]
+    SYNC -->|"8. 幂等回写 RUNNING / COMPLETED / FAILED / CANCELED"| DB
+```
+
+---
+
 ## 1. 一个 Task 如何创建 `batch/v1` Job？
 
 ### 1.1 平台字段到 Kubernetes Job 的映射
@@ -98,8 +115,8 @@ kubectl -n <NAMESPACE> get pod <POD_NAME> -o jsonpath='{.spec.nodeName}{"\n"}'
 | Pod 尚未调度或容器未启动 | `QUEUED`（可细分为 `PENDING`） | 保持等待，记录最新调度事件供前端展示 |
 | Pod `status.phase == Running` 且业务容器已启动 | `RUNNING` | 回填真实运行节点名 `pod.spec.nodeName` |
 | Job `status.conditions` 含 `type=Complete, status=True` | `COMPLETED` | 终态，记录完成时间 |
-| Job `status.conditions` 含 `type=Failed, status=True`（或容器非零退出、OOMKilled） | **`FAILED`（未来新增终态）** | 当前模拟平台仅有手工 `COMPLETED` 与 `CANCELLED`，接入 K8s 必须新增 `FAILED`（以及可选的 `CANCELLING`、`UNKNOWN`/`LOST`）并记录退出码与失败原因，避免把业务失败混同为用户取消 |
-| 用户点击取消（`POST /api/tasks/{id}/cancel`） | `CANCELLED`（可选过渡态 `CANCELLING`） | 平台先标记取消意图，调用 `DeleteNamespacedJob(..., propagationPolicy="Background" | "Foreground")` 清理 Pod，确认对象进入删除或终止后落库为 `CANCELLED` |
+| Job `status.conditions` 含 `type=Failed, status=True`（或容器非零退出、OOMKilled） | **`FAILED`（未来新增终态）** | 当前模拟平台仅有手工 `COMPLETED` 与 `CANCELED`，接入 K8s 必须新增 `FAILED`（以及可选的 `CANCELING`、`UNKNOWN`/`LOST`）并记录退出码与失败原因，避免把业务失败混同为用户取消 |
+| 用户点击取消（`POST /api/tasks/{id}/cancel`） | `CANCELED`（可选过渡态 `CANCELING`） | 平台先标记取消意图，调用 `DeleteNamespacedJob(..., propagationPolicy="Background" | "Foreground")` 清理 Pod，确认对象进入删除或终止后落库为 `CANCELED` |
 | 数据库为非终态，但对账时集群中已查无此 Job（人工误删或 TTL 提前清理） | 标记为 `FAILED`（或 `LOST`）并注明 `K8S_JOB_NOT_FOUND` | 防止任务永久滞留在 `RUNNING` 或 `QUEUED`；同时建议保留一定 `ttlSecondsAfterFinished` 或在终态确认后再清理 Job |
 
 ---

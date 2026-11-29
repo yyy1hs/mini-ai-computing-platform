@@ -16,10 +16,10 @@
 
 | 状态 | 含义 | 允许动作 | 转移目标 | 节点字段约束 |
 | --- | --- | --- | --- | --- |
-| `QUEUED` | 已入队等待调度 | 调度器自动分配 / `cancel` | `RUNNING` / `CANCELLED` | `node_id` 必须为空（`NULL`） |
-| `RUNNING` | 正在某节点运行并占卡 | `complete` / `cancel` | `COMPLETED` / `CANCELLED` | `node_id` 非空，指向运行节点 |
+| `QUEUED` | 已入队等待调度 | 调度器自动分配 / `cancel` | `RUNNING` / `CANCELED` | `node_id` 必须为空（`NULL`） |
+| `RUNNING` | 正在某节点运行并占卡 | `complete` / `cancel` | `COMPLETED` / `CANCELED` | `node_id` 非空，指向运行节点 |
 | `COMPLETED` | 已正常完成（终态） | 无（任何操作返回 `409`） | 不可变 | 保留历史 `node_id`，不计入已用卡数 |
-| `CANCELLED` | 已取消（终态） | 无（任何操作返回 `409`） | 不可变 | 排队取消为 `NULL`，运行取消保留历史 `node_id`，均不计入已用卡数 |
+| `CANCELED` | 已取消（终态） | 无（任何操作返回 `409`） | 不可变 | 排队取消为 `NULL`，运行取消保留历史 `node_id`，均不计入已用卡数 |
 
 - 任务名称允许重复，所有操作一律通过自增整数 `id` 定位。
 - 非法状态转移（如对 `QUEUED` 执行 `complete`、对终态重复 `complete` 或 `cancel`、交叉操作）统一返回 `409 Conflict` 且不改变数据库状态与资源余量。
@@ -74,5 +74,5 @@
 3. 提交 1 卡任务 T3 → `201`，`QUEUED`，`node_id=null`；余量 `node-a=0, node-b=0`。
 4. 完成 T1（`POST /api/tasks/{T1}/complete`）→ `200`，T1 变为 `COMPLETED`，同一事务内 T3 自动补位为 `RUNNING @ node-a`；余量 `node-a=3, node-b=0`。
 5. 重复完成 T1 → `409`，状态与余量不变，仍为 `node-a=3, node-b=0`。
-6. 取消 T3（`POST /api/tasks/{T3}/cancel`）→ `200`，T3 变为 `CANCELLED`；余量 `node-a=4, node-b=0`。
+6. 取消 T3（`POST /api/tasks/{T3}/cancel`）→ `200`，T3 变为 `CANCELED`；余量 `node-a=4, node-b=0`。
 7. 重复取消 T3 → `409`，状态与余量不变，仍为 `node-a=4, node-b=0`。

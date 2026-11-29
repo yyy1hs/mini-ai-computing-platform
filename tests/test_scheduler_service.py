@@ -173,7 +173,7 @@ def test_queue_and_running_cancel_and_terminal_immutability(service_env):
     cancelled_q1 = service.cancel_task(q1.id)
     assert (cancelled_q1.id, cancelled_q1.status, cancelled_q1.node_id) == (
         q1.id,
-        TaskStatus.CANCELLED,
+        TaskStatus.CANCELED,
         None,
     )
     assert_resource_conservation(service, {"node-a": 0, "node-b": 0})
@@ -182,7 +182,7 @@ def test_queue_and_running_cancel_and_terminal_immutability(service_env):
     cancelled_t2 = service.cancel_task(t2.id)
     assert (cancelled_t2.id, cancelled_t2.status, cancelled_t2.node_name) == (
         t2.id,
-        TaskStatus.CANCELLED,
+        TaskStatus.CANCELED,
         "node-b",
     )
     q2_after = service.get_task(q2.id)

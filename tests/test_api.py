@@ -114,7 +114,7 @@ def test_golden_4_2_1_http_flow_and_status_filtering(client: TestClient):
     # Cancel t3 -> 200 and node-a becomes 4 available
     x3 = client.post(f"/api/tasks/{t3['id']}/cancel")
     assert x3.status_code == 200
-    assert x3.json()["status"] == "CANCELLED"
+    assert x3.json()["status"] == "CANCELED"
     nodes = _reconcile_nodes_from_api(client)
     assert (nodes["node-a"]["available_gpus"], nodes["node-b"]["available_gpus"]) == (4, 0)
 

@@ -163,9 +163,9 @@ def run_smoke(base_url: str) -> None:
     # 6. Cancel T3 -> 200, available 4/0
     code, t3_cancelled = request_json(base_url, "POST", f"/api/tasks/{t3['id']}/cancel")
     expect(
-        code == 200 and t3_cancelled["status"] == "CANCELLED",
+        code == 200 and t3_cancelled["status"] == "CANCELED",
         "cancel T3",
-        (200, "CANCELLED"),
+        (200, "CANCELED"),
         (code, t3_cancelled),
     )
     reconcile_nodes(base_url, f"after-cancel-T3(id={t3['id']})", {"node-a": 4, "node-b": 0})

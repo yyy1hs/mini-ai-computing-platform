@@ -14,7 +14,7 @@ const STATUS_META = {
   RUNNING: { label: '运行中 (RUNNING)', className: 'badge badge-running' },
   QUEUED: { label: '排队中 (QUEUED)', className: 'badge badge-queued' },
   COMPLETED: { label: '已完成 (COMPLETED)', className: 'badge badge-completed' },
-  CANCELLED: { label: '已取消 (CANCELLED)', className: 'badge badge-cancelled' },
+  CANCELED: { label: '已取消 (CANCELED)', className: 'badge badge-cancelled' },
 };
 
 const STATUS_FILTERS = [
@@ -22,7 +22,7 @@ const STATUS_FILTERS = [
   { value: 'RUNNING', label: '运行中' },
   { value: 'QUEUED', label: '排队中' },
   { value: 'COMPLETED', label: '已完成' },
-  { value: 'CANCELLED', label: '已取消' },
+  { value: 'CANCELED', label: '已取消' },
 ];
 
 function formatTime(isoString) {

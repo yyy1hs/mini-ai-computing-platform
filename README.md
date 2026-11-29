@@ -109,9 +109,9 @@ npm --prefix frontend run dev
 - **节点规格**：`node-a`（4 卡）、`node-b`（2 卡），单任务只能运行在单台节点（不可跨节点拆卡）。
 - **用量推导**：不单独维护易漂移的余额计数器，每次均由该节点 `status == 'RUNNING'` 的任务 `required_gpus` 实时求和推导，终态保留历史 `node_id` 但不再占卡。
 - **四态状态机**：
-  - `QUEUED`（`node_id` 必为空）→ 自动调度为 `RUNNING`，或手工 `cancel` 为 `CANCELLED`
-  - `RUNNING`（`node_id` 非空）→ 手工 `complete` 为 `COMPLETED`，或手工 `cancel` 为 `CANCELLED`
-  - `COMPLETED` / `CANCELLED` 为不可变终态，任何重复或交叉动作返回 `409 Conflict` 且不改变资源。
+  - `QUEUED`（`node_id` 必为空）→ 自动调度为 `RUNNING`，或手工 `cancel` 为 `CANCELED`
+  - `RUNNING`（`node_id` 非空）→ 手工 `complete` 为 `COMPLETED`，或手工 `cancel` 为 `CANCELED`
+  - `COMPLETED` / `CANCELED` 为不可变终态，任何重复或交叉动作返回 `409 Conflict` 且不改变资源。
 - **Best Fit + 平局规则 + 允许队列回填**：
   - 新任务先以 `QUEUED` 入库，随后按自增 `id` 升序扫描待调度队列。
   - 在满足 `available_gpus >= required_gpus` 的节点中选分配后余量最小者（Best Fit），平局按节点名升序（`node-a` 优先）。
@@ -151,7 +151,10 @@ python3 scripts/smoke.py --base-url http://127.0.0.1:8000
 1. **单 worker + 进程内锁的适用边界**：
    - `SchedulerService` 使用进程级非重入 `threading.Lock` 保护“检查容量 → 更新状态 → 队列重调度 → 提交”的事务临界区，在**单进程多线程**（`uvicorn --workers 1`）边界内已通过 8 线程并发提交、终态竞争与中途失败回滚验证。
    - **不支持多 worker / 多副本部署**：不同进程不共享 `threading.Lock`，且默认 SQLite 并发写锁粒度较粗；若开启 `--workers > 1`，不同 worker 可能读到同一份过期余量造成超卖或触发 `database is locked`。
-   - **多 worker 演进与验证路径**：生产多副本需迁移至 PostgreSQL 等服务端数据库，在事务内结合 `SELECT ... FOR UPDATE` 行锁或咨询锁（`pg_advisory_xact_lock`）串行化调度临界区，或收敛为独立单活调度器进程；演进后需使用多进程并发测试（如 `multiprocessing` / 多 uvicorn 进程压测）重新验证资源守恒。
+   - **多 worker / 多副本防重复调度演进方案**：
+     1. **方案一（数据库事务串行化，推荐中小规模）**：迁移至 PostgreSQL，将“扫描排队任务 → 推导节点余量 → 更新为 `RUNNING`”放在同一数据库事务内，并通过事务级咨询锁（`SELECT pg_advisory_xact_lock(<cluster_lock_key>)`）或对节点行加排他锁（`SELECT ... FROM nodes ORDER BY name FOR UPDATE`）串行化多副本写入；同时对单任务状态变更使用条件更新（`WHERE id = :id AND status = 'RUNNING'`），保证多副本并发 `complete`/`cancel` 时仅一个成功。
+     2. **方案二（API 无状态 + 单活调度器，推荐大规模）**：将多副本 API 层收口为仅做任务入库（`QUEUED`）与状态查询；调度循环抽离为独立 `Scheduler` 组件，借助 Kubernetes `Lease` 或 etcd 租约实现 Leader Election（同一时刻仅 Leader 副本执行调度扫描，故障自动摘除切主），既避免多副本重复调度，又提升吞吐。
+     3. **验证方法**：演进后需使用多进程并发测试（`multiprocessing` 或多 `uvicorn` 进程压测同一共享库）验证高并发提交与终态竞争下的资源守恒与零重复调度。
 2. **模拟执行模型**：任务为手工完成/取消模拟，不含真实 GPU 进程托管或失败态 `FAILED`；接入真实集群的设计边界见 [docs/kubernetes.md](docs/kubernetes.md)。
 3. **无远端认证与多租户隔离**：定位为本地单机演示控制台，未引入登录鉴权与配额系统。
 4. **允许回填的潜在饥饿风险**：连续提交小任务可能推迟大卡数任务（如 4 卡）的启动，生产环境可引入等待时间加权（aging）或资源预留策略。

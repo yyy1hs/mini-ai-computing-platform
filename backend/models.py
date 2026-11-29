@@ -15,7 +15,7 @@ class TaskStatus(StrEnum):
     QUEUED = "QUEUED"
     RUNNING = "RUNNING"
     COMPLETED = "COMPLETED"
-    CANCELLED = "CANCELLED"
+    CANCELED = "CANCELED"
 
 
 class Base(DeclarativeBase):
@@ -47,7 +47,7 @@ class Task(Base):
             name="ck_tasks_required_gpus_range",
         ),
         CheckConstraint(
-            "status IN ('QUEUED', 'RUNNING', 'COMPLETED', 'CANCELLED')",
+            "status IN ('QUEUED', 'RUNNING', 'COMPLETED', 'CANCELED')",
             name="ck_tasks_status_valid",
         ),
         CheckConstraint(

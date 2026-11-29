@@ -115,7 +115,7 @@ def test_complete_vs_cancel_race_single_winner_and_single_backfill(tmp_path: Pat
         conflicts = [payload for kind, payload in outcomes if kind == "conflict"]
         assert len(winners) == 1
         assert len(conflicts) == 1
-        assert winners[0].status in (TaskStatus.COMPLETED, TaskStatus.CANCELLED)
+        assert winners[0].status in (TaskStatus.COMPLETED, TaskStatus.CANCELED)
 
         tasks, used, avail = _reconcile_via_fresh_session(session_factory)
         assert len(tasks) == 3

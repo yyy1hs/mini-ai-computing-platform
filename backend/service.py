@@ -104,7 +104,7 @@ class SchedulerService:
                         raise InvalidTaskStateError(task_id, task.status, "cancel")
 
                     was_running = task.status == TaskStatus.RUNNING.value
-                    task.status = TaskStatus.CANCELLED.value
+                    task.status = TaskStatus.CANCELED.value
                     task.updated_at = utcnow()
                     session.flush()
                     if was_running:
